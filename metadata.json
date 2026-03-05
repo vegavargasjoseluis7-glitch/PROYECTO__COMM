@@ -1,0 +1,7 @@
+{
+  "name": "Mining Supervision Management System",
+  "description": "A high-end system for managing monthly mining supervision reports, tracking incidents, and calculating costs based on dynamic tariffs.",
+  "requestFramePermissions": [
+    "camera"
+  ]
+}
