@@ -1,31 +1,37 @@
 
 import React, { useState } from 'react';
 import { HardHat, LogIn, Lock, Mail } from 'lucide-react';
-import { User, Role } from '../types';
 
 interface LoginProps {
-  onLogin: (user: User) => void;
+  onLogin: (email: string, password: string) => Promise<void>;
+  onRegister: (name: string, email: string, password: string) => Promise<void>;
 }
 
-export const Login: React.FC<LoginProps> = ({ onLogin }) => {
-  const [email, setEmail] = useState('admin@miningcorp.com');
-  const [password, setPassword] = useState('password');
+export const Login: React.FC<LoginProps> = ({ onLogin, onRegister }) => {
+  const [mode, setMode] = useState<'login' | 'register'>('login');
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
-    
-    // Simulate API call
-    setTimeout(() => {
-      const user: User = {
-        id: 'u1',
-        name: email.split('@')[0].charAt(0).toUpperCase() + email.split('@')[0].slice(1),
-        email,
-        role: email.includes('admin') ? Role.MANAGER : Role.SUPERVISOR
-      };
-      onLogin(user);
-    }, 1000);
+    setError(null);
+
+    try {
+      if (mode === 'login') {
+        await onLogin(email, password);
+      } else {
+        await onRegister(name, email, password);
+      }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'No se pudo autenticar';
+      setError(message);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -40,7 +46,42 @@ export const Login: React.FC<LoginProps> = ({ onLogin }) => {
         </div>
         
         <form onSubmit={handleSubmit} className="p-8 space-y-6">
+          <div className="flex bg-slate-100 rounded-xl p-1">
+            <button
+              type="button"
+              onClick={() => setMode('login')}
+              className={`flex-1 py-2 rounded-lg text-sm font-semibold transition-all ${
+                mode === 'login' ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500'
+              }`}
+            >
+              Iniciar sesión
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode('register')}
+              className={`flex-1 py-2 rounded-lg text-sm font-semibold transition-all ${
+                mode === 'register' ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500'
+              }`}
+            >
+              Crear cuenta
+            </button>
+          </div>
+
           <div className="space-y-4">
+            {mode === 'register' && (
+              <div className="space-y-2">
+                <label className="text-sm font-semibold text-slate-700">Nombre</label>
+                <input
+                  type="text"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  className="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition-all text-sm"
+                  placeholder="Tu nombre"
+                  required={mode === 'register'}
+                />
+              </div>
+            )}
+
             <div className="space-y-2">
               <label className="text-sm font-semibold text-slate-700">Correo Electrónico</label>
               <div className="relative">
@@ -72,6 +113,12 @@ export const Login: React.FC<LoginProps> = ({ onLogin }) => {
             </div>
           </div>
 
+          {error && (
+            <div className="text-sm text-red-600 bg-red-50 border border-red-100 rounded-xl px-3 py-2">
+              {error}
+            </div>
+          )}
+
           <div className="flex items-center justify-between">
             <label className="flex items-center gap-2 cursor-pointer">
               <input type="checkbox" className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500" />
@@ -90,15 +137,15 @@ export const Login: React.FC<LoginProps> = ({ onLogin }) => {
             ) : (
               <>
                 <LogIn size={20} />
-                Iniciar Sesión
+                {mode === 'login' ? 'Iniciar Sesión' : 'Crear Cuenta'}
               </>
             )}
           </button>
 
           <div className="text-center">
             <p className="text-xs text-slate-400">
-              Usa <strong>admin@miningcorp.com</strong> para rol Jefe de Proyecto<br/>
-              Usa <strong>supervisor@miningcorp.com</strong> para rol Supervisor
+              El primer usuario registrado será <strong>MANAGER</strong>.<br/>
+              Los siguientes usuarios serán <strong>SUPERVISOR</strong>.
             </p>
           </div>
         </form>

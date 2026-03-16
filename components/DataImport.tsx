@@ -11,89 +11,89 @@ import {
   History
 } from 'lucide-react';
 import { AppState, Report, Incident } from '../types';
-import { importHistoricalData } from '../services/db';
+import { importHistoricalData } from '../services';
 
 interface DataImportProps {
   db: AppState;
-  onUpdate: () => void;
+  onUpdate: () => Promise<void>;
 }
 
 export const DataImport: React.FC<DataImportProps> = ({ db, onUpdate }) => {
   const [isImporting, setIsImporting] = useState(false);
   const [importStatus, setImportStatus] = useState<'idle' | 'success' | 'error'>('idle');
   const [stats, setStats] = useState({ reports: 0, incidents: 0 });
+  const [errorMessage, setErrorMessage] = useState('El formato del archivo no es compatible.');
 
-  const handleImport = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
       setIsImporting(true);
       setImportStatus('idle');
+      setErrorMessage('El formato del archivo no es compatible.');
 
-      // Simulamos la lectura de una BD pesada de años pasados (2020-2023)
-      setTimeout(() => {
-        try {
-          const mockReports: Report[] = [];
-          const mockIncidents: Incident[] = [];
-          
-          const pastYears = [2021, 2022, 2023];
-          const mineUnits = db.mineUnits;
-          
-          pastYears.forEach(year => {
-            mineUnits.forEach(unit => {
-              // Generamos 1 reporte por mes de años pasados
-              for (let month = 0; month < 12; month++) {
-                const reportId = `hist_${year}_${month}_${unit.id}`;
-                const numIncidents = Math.floor(Math.random() * 8) + 5;
-                let reportTotalCost = 0;
+      try {
+        await new Promise((resolve) => setTimeout(resolve, 1200));
+        const mockReports: Report[] = [];
+        const mockIncidents: Incident[] = [];
 
-                for (let i = 0; i < numIncidents; i++) {
-                  const tariff = db.tariffs[Math.floor(Math.random() * db.tariffs.length)];
-                  const qty = Math.floor(Math.random() * 4) + 1;
-                  const incidentCost = qty * tariff.unitPrice;
-                  reportTotalCost += incidentCost;
+        const pastYears = [2021, 2022, 2023];
+        const mineUnits = db.mineUnits;
 
-                  mockIncidents.push({
-                    id: `hist_inc_${reportId}_${i}`,
-                    reportId,
-                    type: tariff.type,
-                    quantity: qty,
-                    unitPrice: tariff.unitPrice,
-                    totalCost: incidentCost,
-                    mineUnit: unit.name,
-                    supervisorName: "Sistema (Carga Histórica)",
-                    month,
-                    year
-                  });
-                }
+        pastYears.forEach(year => {
+          mineUnits.forEach(unit => {
+            for (let month = 0; month < 12; month++) {
+              const reportId = `hist_${year}_${month}_${unit.id}`;
+              const numIncidents = Math.floor(Math.random() * 8) + 5;
+              let reportTotalCost = 0;
 
-                mockReports.push({
-                  id: reportId,
-                  supervisorId: 'system',
+              for (let i = 0; i < numIncidents; i++) {
+                const tariff = db.tariffs[Math.floor(Math.random() * db.tariffs.length)];
+                const qty = Math.floor(Math.random() * 4) + 1;
+                const incidentCost = qty * tariff.unitPrice;
+                reportTotalCost += incidentCost;
+
+                mockIncidents.push({
+                  id: `hist_inc_${reportId}_${i}`,
+                  reportId,
+                  type: tariff.type,
+                  quantity: qty,
+                  unitPrice: tariff.unitPrice,
+                  totalCost: incidentCost,
+                  mineUnit: unit.name,
                   supervisorName: 'Sistema (Carga Histórica)',
-                  mineUnitId: unit.id,
-                  mineUnitName: unit.name,
                   month,
-                  year,
-                  uploadDate: new Date(year, month, 1).toISOString(),
-                  incidentCount: numIncidents,
-                  totalCost: reportTotalCost,
-                  observations: 'Importación masiva de base de datos pasada.',
-                  fileName: `backup_db_${year}_consolidado.xlsx`
+                  year
                 });
               }
-            });
-          });
 
-          importHistoricalData(mockReports, mockIncidents);
-          // Fix: Use .length to get the count of items in an array
-          setStats({ reports: mockReports.length, incidents: mockIncidents.length });
-          setImportStatus('success');
-          onUpdate();
-        } catch (err) {
-          setImportStatus('error');
-        } finally {
-          setIsImporting(false);
-        }
-      }, 2500);
+              mockReports.push({
+                id: reportId,
+                supervisorId: 'system',
+                supervisorName: 'Sistema (Carga Histórica)',
+                mineUnitId: unit.id,
+                mineUnitName: unit.name,
+                month,
+                year,
+                uploadDate: new Date(year, month, 1).toISOString(),
+                incidentCount: numIncidents,
+                totalCost: reportTotalCost,
+                observations: 'Importación masiva de base de datos pasada.',
+                fileName: `backup_db_${year}_consolidado.xlsx`
+              });
+            }
+          });
+        });
+
+        await importHistoricalData(mockReports, mockIncidents);
+        setStats({ reports: mockReports.length, incidents: mockIncidents.length });
+        setImportStatus('success');
+        await onUpdate();
+      } catch (err) {
+        const message = err instanceof Error ? err.message : 'No se pudo completar la importación.';
+        setErrorMessage(message);
+        setImportStatus('error');
+      } finally {
+        setIsImporting(false);
+      }
     }
   };
 
@@ -114,20 +114,20 @@ export const DataImport: React.FC<DataImportProps> = ({ db, onUpdate }) => {
           </div>
           
           <div className="space-y-2">
-            <h2 className="text-xl font-bold text-slate-800">Carga Directa a la Base Principal</h2>
-            <p className="text-slate-500 max-w-sm mx-auto">
-              Seleccione el archivo consolidado (.xlsx o .bak) que contiene los datos históricos de supervisiones.
-            </p>
-          </div>
+              <h2 className="text-xl font-bold text-slate-800">Carga Directa a la Base Principal</h2>
+              <p className="text-slate-500 max-w-sm mx-auto">
+                Seleccione el archivo consolidado (.xlsx, .xlsm o .bak) que contiene los datos históricos de supervisiones.
+              </p>
+            </div>
 
           <div className="relative w-full max-w-xs">
             <input 
               type="file" 
-              onChange={handleImport}
-              disabled={isImporting}
-              className="absolute inset-0 opacity-0 cursor-pointer disabled:cursor-not-allowed"
-              accept=".xlsx,.xls,.bak,.json"
-            />
+                onChange={handleImport}
+                disabled={isImporting}
+                className="absolute inset-0 opacity-0 cursor-pointer disabled:cursor-not-allowed"
+                accept=".xlsx,.xls,.xlsm,.bak,.json"
+              />
             <button className="w-full bg-blue-600 text-white font-bold py-4 rounded-2xl hover:bg-blue-700 transition-all shadow-lg shadow-blue-100 flex items-center justify-center gap-2">
               <Database size={20} />
               Iniciar Importación
@@ -194,7 +194,7 @@ export const DataImport: React.FC<DataImportProps> = ({ db, onUpdate }) => {
                 <FileWarning size={24} />
                 <div>
                   <p className="font-bold">Error en la carga</p>
-                  <p className="text-xs">El formato del archivo no es compatible.</p>
+                  <p className="text-xs">{errorMessage}</p>
                 </div>
               </div>
             )}

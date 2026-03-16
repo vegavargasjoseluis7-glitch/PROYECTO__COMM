@@ -10,11 +10,11 @@ import {
   CheckCircle2
 } from 'lucide-react';
 import { AppState, TariffItem } from '../types';
-import { updateTariff, createTariff, deleteTariff } from '../services/db';
+import { updateTariff, createTariff, deleteTariff } from '../services';
 
 interface TariffManagementProps {
   db: AppState;
-  onUpdate: () => void;
+  onUpdate: () => Promise<void>;
 }
 
 export const TariffManagement: React.FC<TariffManagementProps> = ({ db, onUpdate }) => {
@@ -27,35 +27,54 @@ export const TariffManagement: React.FC<TariffManagementProps> = ({ db, onUpdate
     setEditForm(item);
   };
 
-  const handleSave = () => {
-    if (editingId && editForm.type && editForm.unitPrice) {
-      updateTariff({
-        ...editForm as TariffItem,
+  const handleSave = async () => {
+    if (!editingId || !editForm.type || editForm.unitPrice === undefined || Number.isNaN(editForm.unitPrice)) {
+      return;
+    }
+
+    try {
+      await updateTariff({
+        id: editingId,
+        type: editForm.type,
+        unitPrice: Number(editForm.unitPrice),
         lastUpdated: new Date().toISOString().split('T')[0]
       });
       setEditingId(null);
-      onUpdate();
+      await onUpdate();
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'No se pudo actualizar la tarifa';
+      alert(message);
     }
   };
 
-  const handleAdd = () => {
-    if (editForm.type && editForm.unitPrice) {
-      createTariff({
-        id: Math.random().toString(36).substr(2, 9),
+  const handleAdd = async () => {
+    if (!editForm.type || editForm.unitPrice === undefined || Number.isNaN(editForm.unitPrice)) {
+      return;
+    }
+
+    try {
+      await createTariff({
         type: editForm.type,
-        unitPrice: editForm.unitPrice,
-        lastUpdated: new Date().toISOString().split('T')[0]
+        unitPrice: Number(editForm.unitPrice),
       });
       setShowAddForm(false);
       setEditForm({});
-      onUpdate();
+      await onUpdate();
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'No se pudo crear la tarifa';
+      alert(message);
     }
   };
 
-  const handleDelete = (id: string) => {
+  const handleDelete = async (id: string) => {
     if (confirm('¿Estás seguro de eliminar este tipo de incidente del tarifario?')) {
-      deleteTariff(id);
-      onUpdate();
+      try {
+        await deleteTariff(id);
+        await onUpdate();
+      } catch (err) {
+        const message = err instanceof Error ? err.message : 'No se pudo eliminar la tarifa';
+        alert(message);
+      }
     }
   };
 

@@ -14,13 +14,14 @@ import {
 } from 'lucide-react';
 import { AppState, Report, Incident } from '../types';
 import { MONTHS } from '../constants';
-import { addReport } from '../services/db';
+import { addReport } from '../services';
 
 interface ReportsListProps {
   db: AppState;
+  onUpdate: () => Promise<void>;
 }
 
-export const ReportsList: React.FC<{ db: AppState; onUpdate: () => void }> = ({ db, onUpdate }) => {
+export const ReportsList: React.FC<ReportsListProps> = ({ db, onUpdate }) => {
   const [showUploadModal, setShowUploadModal] = useState(false);
   const [selectedMine, setSelectedMine] = useState(db.mineUnits[0].id);
   const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth());
@@ -38,13 +39,18 @@ export const ReportsList: React.FC<{ db: AppState; onUpdate: () => void }> = ({ 
     }
   };
 
-  const handleUpload = (e: React.FormEvent) => {
+  const handleUpload = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedFile) return;
     setIsProcessing(true);
 
-    setTimeout(() => {
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 1200));
       const mine = db.mineUnits.find(m => m.id === selectedMine);
+      if (!mine || !db.currentUser) {
+        throw new Error('No hay datos de sesión o unidad minera disponibles');
+      }
+
       const numIncidents = Math.floor(Math.random() * 5) + 3;
       const reportId = Math.random().toString(36).substr(2, 9);
       
@@ -58,8 +64,8 @@ export const ReportsList: React.FC<{ db: AppState; onUpdate: () => void }> = ({ 
           quantity: qty,
           unitPrice: tariff.unitPrice,
           totalCost: qty * tariff.unitPrice,
-          mineUnit: mine!.name,
-          supervisorName: db.currentUser!.name,
+          mineUnit: mine.name,
+          supervisorName: db.currentUser.name,
           month: selectedMonth,
           year: selectedYear
         };
@@ -69,10 +75,10 @@ export const ReportsList: React.FC<{ db: AppState; onUpdate: () => void }> = ({ 
 
       const newReport: Report = {
         id: reportId,
-        supervisorId: db.currentUser!.id,
-        supervisorName: db.currentUser!.name,
+        supervisorId: db.currentUser.id,
+        supervisorName: db.currentUser.name,
         mineUnitId: selectedMine,
-        mineUnitName: mine!.name,
+        mineUnitName: mine.name,
         month: selectedMonth,
         year: selectedYear,
         uploadDate: new Date().toISOString(),
@@ -82,13 +88,17 @@ export const ReportsList: React.FC<{ db: AppState; onUpdate: () => void }> = ({ 
         fileName: selectedFile.name
       };
 
-      addReport(newReport, newIncidents);
-      setIsProcessing(false);
+      await addReport(newReport, newIncidents);
       setShowUploadModal(false);
       setSelectedFile(null);
       setObservations('');
-      onUpdate();
-    }, 1500);
+      await onUpdate();
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'No se pudo subir el reporte';
+      alert(message);
+    } finally {
+      setIsProcessing(false);
+    }
   };
 
   return (

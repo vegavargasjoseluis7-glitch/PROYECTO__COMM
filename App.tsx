@@ -8,41 +8,71 @@ import { TariffManagement } from './components/TariffManagement';
 import { ReportsConsolidated } from './components/ReportsConsolidated';
 import { DataImport } from './components/DataImport';
 import { Login } from './components/Login';
-import { User, AppState } from './types';
-import { loadDB, saveDB } from './services/db';
+import { AppState } from './types';
+import { emptyState, hasSession, loadDB, login, logout, register } from './services';
 
 export default function App() {
-  const [db, setDb] = useState<AppState>(loadDB());
+  const [db, setDb] = useState<AppState>(emptyState());
   const [currentView, setCurrentView] = useState<string>('dashboard');
   const [isLogged, setIsLogged] = useState<boolean>(false);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
 
   useEffect(() => {
-    // Check if user is already logged
-    if (db.currentUser) {
-      setIsLogged(true);
-    }
-  }, [db.currentUser]);
+    const bootstrap = async () => {
+      if (!hasSession()) {
+        setIsLoading(false);
+        return;
+      }
 
-  const handleLogin = (user: User) => {
-    const updatedDb = { ...db, currentUser: user };
-    setDb(updatedDb);
-    saveDB(updatedDb);
+      try {
+        const remoteDb = await loadDB();
+        setDb(remoteDb);
+        setIsLogged(Boolean(remoteDb.currentUser));
+      } catch (error) {
+        logout();
+        setDb(emptyState());
+        setIsLogged(false);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    bootstrap();
+  }, []);
+
+  const refreshDb = async () => {
+    const remoteDb = await loadDB();
+    setDb(remoteDb);
+  };
+
+  const handleLogin = async (email: string, password: string) => {
+    await login(email, password);
+    await refreshDb();
+    setIsLogged(true);
+  };
+
+  const handleRegister = async (name: string, email: string, password: string) => {
+    await register(name, email, password);
+    await refreshDb();
     setIsLogged(true);
   };
 
   const handleLogout = () => {
-    const updatedDb = { ...db, currentUser: null };
-    setDb(updatedDb);
-    saveDB(updatedDb);
+    logout();
+    setDb(emptyState());
     setIsLogged(false);
   };
 
-  const refreshDb = () => {
-    setDb(loadDB());
-  };
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center">
+        <div className="text-slate-500 text-sm">Conectando con el servidor...</div>
+      </div>
+    );
+  }
 
   if (!isLogged) {
-    return <Login onLogin={handleLogin} />;
+    return <Login onLogin={handleLogin} onRegister={handleRegister} />;
   }
 
   const renderView = () => {
